@@ -1,0 +1,99 @@
+<!DOCTYPE html><html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Habit Tracker Pro</title>
+<style>
+:root{--bg:#0b0e1a;--card:#171a2e;--accent:#7c7cff;--ok:#4ade80;--text:#e5e7eb;--muted:#9ca3af}
+.light{--bg:#f4f6fb;--card:#ffffff;--accent:#6366f1;--ok:#22c55e;--text:#0f172a;--muted:#475569}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui;background:var(--bg);color:var(--text)}
+header{padding:14px 16px;position:sticky;top:0;background:var(--bg);border-bottom:1px solid #1f2340;display:flex;justify-content:space-between}
+header h1{margin:0;font-size:18px}
+header button{background:var(--accent);border:none;border-radius:10px;padding:8px 12px;color:#fff;font-weight:600}
+main{padding:16px 16px 90px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px}
+.stat{background:var(--card);border-radius:14px;padding:10px;text-align:center}
+.stat .n{font-size:18px;font-weight:700}
+.stat .l{font-size:11px;color:var(--muted)}
+.habit{background:var(--card);border-radius:16px;padding:14px;margin-bottom:10px;display:flex;gap:12px;align-items:center}
+.check{width:28px;height:28px;border-radius:50%;border:2px solid #3b3f7a;display:grid;place-items:center}
+.check.done{background:var(--ok);border-color:var(--ok)}
+.check.done::after{content:'✓';color:#052e16;font-weight:900}
+.info{flex:1}
+.title{font-weight:700}
+.meta{font-size:12px;color:var(--muted)}
+.tag{font-size:11px;padding:2px 6px;border-radius:6px;background:#232760;display:inline-block;margin-top:4px}
+.actions{display:flex;gap:6px}
+.actions button{border:none;border-radius:10px;padding:6px 8px;background:#232760;color:#fff}
+.fab{position:fixed;right:18px;bottom:18px;width:56px;height:56px;border-radius:50%;background:var(--accent);border:none;color:#fff;font-size:26px;font-weight:700}
+footer{position:fixed;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(4,1fr);background:var(--bg);border-top:1px solid #1f2340}
+footer button{background:transparent;border:none;color:var(--muted);padding:12px}
+footer button.active{color:var(--accent)}
+.calendar{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.day{background:#14174a;border-radius:8px;padding:8px;text-align:center;font-size:12px}
+.day.done{background:var(--ok);color:#052e16}
+.chart{display:flex;gap:4px;align-items:flex-end;height:120px;margin-top:10px}
+.bar{flex:1;background:#232760;border-radius:6px}
+.bar.ok{background:var(--ok)}
+.overlay,.modal{display:none}
+</style>
+</head>
+<body>
+<header><h1>Habit Tracker Pro</h1><button onclick="openModal()">Add</button></header><main id="home">
+<div class="stats">
+<div class="stat"><div class="n" id="sToday">0</div><div class="l">Today</div></div>
+<div class="stat"><div class="n" id="sRate">0%</div><div class="l">Rate</div></div>
+<div class="stat"><div class="n" id="sBest">0</div><div class="l">Best</div></div>
+<div class="stat"><div class="n" id="sTotal">0</div><div class="l">Habits</div></div>
+</div>
+<div id="habitList"></div>
+</main><main id="calendar" style="display:none"><h3>Monthly View</h3><div class="calendar" id="cal"></div></main><main id="stats" style="display:none">
+<h3>Analytics (Last 7 days)</h3>
+<div class="chart" id="chart"></div>
+</main><main id="settings" style="display:none">
+<button onclick="toggleTheme()">Toggle Theme</button>
+<button onclick="exportData()">Export</button>
+</main><button class="fab" onclick="openModal()">+</button>
+
+<div class="overlay" id="overlay" onclick="closeModal()"></div>
+<div class="modal" id="modal">
+<input id="hName" placeholder="Habit name" />
+<select id="hFreq"><option value="daily">Daily</option><option value="weekly">Weekly</option></select>
+<input id="hGoal" type="number" value="1" />
+<input id="hTag" placeholder="Tag" />
+<button onclick="saveHabit()">Save</button>
+</div><footer>
+<button class="active" onclick="nav('home',this)">Home</button>
+<button onclick="nav('calendar',this)">Calendar</button>
+<button onclick="nav('stats',this)">Stats</button>
+<button onclick="nav('settings',this)">Settings</button>
+</footer><script>
+const KEY='habits_pro_v5',THEME_KEY='theme_v1';
+let habits=JSON.parse(localStorage.getItem(KEY)||'[]');
+let editId=null;
+if(localStorage.getItem(THEME_KEY)==='light')document.body.classList.add('light');
+const today=()=>new Date().toISOString().slice(0,10);
+function save(){localStorage.setItem(KEY,JSON.stringify(habits));render();}
+function openModal(h=null){overlay.style.display=modal.style.display='block';if(h){editId=h.id;hName.value=h.name;hFreq.value=h.freq;hGoal.value=h.goal;hTag.value=h.tag||''}else{editId=null}}
+function closeModal(){overlay.style.display=modal.style.display='none';hName.value=hTag.value=''}
+function saveHabit(){if(!hName.value)return;if(editId){Object.assign(habits.find(x=>x.id===editId),{name:hName.value,freq:hFreq.value,goal:+hGoal.value,tag:hTag.value})}else{habits.push({id:Date.now(),name:hName.value,freq:hFreq.value,goal:+hGoal.value,tag:hTag.value,done:{},best:0})}closeModal();save()}
+function toggle(id){const h=habits.find(x=>x.id===id);const t=today();h.done[t]=!h.done[t];calcStreak(h);save()}
+function calcStreak(h){let s=0,b=0;Object.keys(h.done).sort().forEach(d=>{if(h.done[d]){s++;b=Math.max(b,s)}else s=0});h.best=b}
+function render(){habitList.innerHTML='';let done=0;habits.forEach(h=>{if(h.done[today()])done++;const d=document.createElement('div');d.className='habit';d.innerHTML=`<div class="check ${h.done[today()]?'done':''}" onclick="toggle(${h.id})"></div><div class="info"><div class="title">${h.name}</div><div class="meta">${h.freq} • goal ${h.goal}</div>${h.tag?`<div class=tag>${h.tag}</div>`:''}</div><div class="actions"><button onclick="openModal(habits.find(x=>x.id===${h.id}))">✎</button></div>`;habitList.appendChild(d)});
+sToday.textContent=done;sRate.textContent=habits.length?Math.round(done/habits.length*100)+'%':'0%';sBest.textContent=Math.max(0,...habits.map(h=>h.best));sTotal.textContent=habits.length;renderCalendar();renderChart()}
+function renderCalendar(){cal.innerHTML='';const days=30;for(let i=0;i<days;i++){const d=new Date();d.setDate(d.getDate()-i);const k=d.toISOString().slice(0,10);const el=document.createElement('div');el.className='day';el.title=habits.filter(h=>h.done[k]).map(h=>h.name).join(', ');
+if(habits.some(h=>h.done[k]))el.classList.add('done');el.textContent=d.getDate();cal.appendChild(el)}}
+
+function renderHabitCalendar(habit){cal.innerHTML='';const days=30;for(let i=0;i<days;i++){const d=new Date();d.setDate(d.getDate()-i);const k=d.toISOString().slice(0,10);const el=document.createElement('div');el.className='day';if(habit.done[k])el.classList.add('done');el.textContent=d.getDate();cal.appendChild(el)}}
+
+function openHabitDetails(id){const h=habits.find(x=>x.id===id);nav('calendar',document.querySelectorAll('footer button')[1]);renderHabitCalendar(h)}
+
+function renderCalendar(){cal.innerHTML='';for(let i=0;i<30;i++){const d=new Date();d.setDate(d.getDate()-i);const k=d.toISOString().slice(0,10);const el=document.createElement('div');el.className='day';if(habits.some(h=>h.done[k]))el.classList.add('done');el.textContent=d.getDate();cal.appendChild(el)}}
+function renderChart(){chart.innerHTML='';for(let i=6;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);const k=d.toISOString().slice(0,10);const c=habits.filter(h=>h.done[k]).length;const bar=document.createElement('div');bar.className='bar'+(c?' ok':'');bar.style.height=(c*20+10)+'px';chart.appendChild(bar)}}
+function nav(id,b){document.querySelectorAll('main').forEach(m=>m.style.display='none');document.getElementById(id).style.display='block';document.querySelectorAll('footer button').forEach(x=>x.classList.remove('active'));b.classList.add('active')}
+function toggleTheme(){document.body.classList.toggle('light');localStorage.setItem(THEME_KEY,document.body.classList.contains('light')?'light':'dark')}
+function exportData(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(habits)],{type:'application/json'}));a.download='habits.json';a.click()}
+render();
+</script></body>
+</html>
